@@ -29,6 +29,7 @@ from typing import Any
 
 from aiogardenasmart.const import ControlType, ValveActivity
 from gardena_smart_local_api.messages import EgressMessageList
+from gardena_smart_local_api.resources import IpsoPath
 
 from aiogardenasmart import Device as CloudDevice
 
@@ -41,14 +42,25 @@ CMD_STOP = "STOP_UNTIL_NEXT_TASK"
 # Cloud valve activities that mean "water is flowing" (see valve.py.is_closed).
 _WATERING_ACTIVITIES = frozenset({ValveActivity.MANUAL_WATERING, ValveActivity.SCHEDULED_WATERING})
 
+_LEMONBEAT_SERIAL_PATH = IpsoPath(
+    object_name="lemonbeat",
+    object_instance_id="0",
+    resource_name="serial_number",
+)
+
 
 def index_local_devices_by_serial(local_devices: Any) -> dict[str, Any]:
-    """Map cloud serial → local device object for every decodable local device."""
+    """Map every cloud-visible serial to its local device object."""
     mapping: dict[str, Any] = {}
     for device in local_devices.values():
         serial = cloud_serial_from_local_id(device.id)
         if serial is not None:
             mapping[serial] = device
+        # First-generation mowers expose the printed serial used by the cloud
+        # separately from the EPC serial encoded in ``device.id``.
+        lemonbeat_serial = _safe(device, "get_value", _LEMONBEAT_SERIAL_PATH)
+        if lemonbeat_serial is not None:
+            mapping.setdefault(str(lemonbeat_serial), device)
     return mapping
 
 

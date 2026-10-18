@@ -10,6 +10,7 @@ from custom_components.gardena_smart_system_ng.local_translate import (
     CMD_STOP,
     apply_local_state,
     build_local_command,
+    index_local_devices_by_serial,
     local_valve_position,
     sorted_valve_service_ids,
 )
@@ -57,6 +58,39 @@ class FakeLocalDevice:
 
     def is_online(self) -> bool | None:
         return self.online
+
+
+class FakeIdentifiedLocalDevice:
+    """A local device exposing both EPC and Lemonbeat serial identities."""
+
+    def __init__(self, device_id: str, lemonbeat_serial: str | int | None) -> None:
+        self.id = device_id
+        self.lemonbeat_serial = lemonbeat_serial
+
+    def get_value(self, path: Any) -> str | int | None:
+        assert str(path) == "lemonbeat/0/serial_number"
+        return self.lemonbeat_serial
+
+
+def test_local_devices_indexed_by_epc_and_lemonbeat_serial() -> None:
+    device = FakeIdentifiedLocalDevice(
+        "3035C33A8834B92F1663D7F6",
+        "232271273",
+    )
+
+    mapping = index_local_devices_by_serial({device.id: device})
+
+    assert mapping["202239105014"] is device
+    assert mapping["232271273"] is device
+
+
+def test_epc_serial_takes_precedence_over_lemonbeat_alias() -> None:
+    mower = FakeIdentifiedLocalDevice("invalid", "00004756")
+    epc_device = FakeIdentifiedLocalDevice("3034F8EE901EE94000001294", None)
+
+    mapping = index_local_devices_by_serial({mower.id: mower, epc_device.id: epc_device})
+
+    assert mapping["00004756"] is epc_device
 
 
 def _valve(service_id: str, activity: str) -> ValveService:

@@ -35,6 +35,8 @@ from .conftest import ENTRY_DATA, make_mock_device
 # A real SGTIN96 id that decodes to serial 00004756 (see local_ids tests).
 LOCAL_ID = "3034F8EE901EE94000001294"
 CLOUD_SERIAL = "00004756"
+MOWER_LOCAL_ID = "3035C33A8834B92F1663D7F6"
+MOWER_CLOUD_SERIAL = "232271273"
 
 _PATCH_LOCAL_CHANNEL = "custom_components.gardena_smart_system_ng.coordinator.GardenaLocalChannel"
 
@@ -49,6 +51,16 @@ class FakeLocalDevice:
 
     def build_close_valve_obj(self, valve_id: int) -> str:
         return f"close:{valve_id}"
+
+
+class FakeLocalMower:
+    id = MOWER_LOCAL_ID
+
+    def get_value(self, path: Any) -> str | None:
+        return MOWER_CLOUD_SERIAL if str(path) == "lemonbeat/0/serial_number" else None
+
+    def build_start_mowing_obj(self, seconds: int) -> str:
+        return f"mow:{seconds}"
 
 
 class FakeChannel:
@@ -94,6 +106,21 @@ async def test_command_goes_local_when_connected(coordinator: GardenaCoordinator
     )
 
     assert channel.sent == ["open:0:600"]
+    coordinator._client.async_send_command.assert_not_called()
+    assert coordinator.last_command_source("dev-uuid") == "local"
+
+
+async def test_mower_command_matches_lemonbeat_serial(coordinator: GardenaCoordinator) -> None:
+    channel = FakeChannel(connected=True, ack=True)
+    channel.devices = {MOWER_LOCAL_ID: FakeLocalMower()}
+    coordinator._local_channel = channel  # type: ignore[assignment]
+    coordinator.data["dev-uuid"].serial = MOWER_CLOUD_SERIAL
+
+    await coordinator.async_send_command(
+        "dev-uuid", "MOWER_CONTROL", "START_SECONDS_TO_OVERRIDE", seconds=900
+    )
+
+    assert channel.sent == ["mow:900"]
     coordinator._client.async_send_command.assert_not_called()
     assert coordinator.last_command_source("dev-uuid") == "local"
 
