@@ -108,6 +108,14 @@ Hinweise: Das Gateway nutzt ein selbstsigniertes Zertifikat (Verifikation dafür
 
 ---
 
+## Development workflow
+
+Open code changes for review on Gitea. Woodpecker runs the secret scan, lint,
+type checks, and tests for pull requests to `main` and pushes to `main`.
+Gitea Renovate opens dependency updates. The GitHub mirror retains HACS and
+Hassfest validation. Reviewers handle code review in Gitea, including requests
+previously handled by the two GitHub Claude workflows.
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
