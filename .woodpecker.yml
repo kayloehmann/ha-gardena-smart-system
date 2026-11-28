@@ -1,14 +1,46 @@
 when:
-  - event: [push, pull_request, manual]
+  - event: [pull_request, push]
+    branch: main
+
+clone:
+  git:
+    image: woodpeckerci/plugin-git:2.12.1@sha256:b8d2401997be68ec25d62bd753fe5d30236e029fe007a5e823177e0e485ae205
+    settings:
+      depth: 0
+      partial: false
+      tags: true
+      lfs: false
+      recursive: false
 
 steps:
+  gitleaks:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    commands:
+      - gitleaks git --redact --log-opts="--full-history --diff-merges=first-parent HEAD" .
+
   quality:
-    image: ghcr.io/astral-sh/uv:python3.13-bookworm
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
     environment:
       CAIO_IMPL: thread
     commands:
-      - uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna ruff mypy pytest pytest-asyncio pytest-cov pytest-homeassistant-custom-component gardena-smart-local-api==0.0.11
+      - uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna ruff==0.15.21 mypy pytest pytest-asyncio pytest-cov pytest-homeassistant-custom-component gardena-smart-local-api==0.0.11
       - ruff check custom_components/ tests/ aiogardenasmart/ aiohusqvarna/
       - ruff format --check custom_components/ tests/ aiogardenasmart/ aiohusqvarna/
       - mypy custom_components/gardena_smart_system_ng/
+      - pytest -q
+
+  aiogardenasmart:
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    commands:
+      - uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna -e './aiogardenasmart[dev]'
+      - cd aiogardenasmart
+      - mypy src/
+      - pytest -q
+
+  aiohusqvarna:
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    commands:
+      - uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna -e './aiohusqvarna[dev]'
+      - cd aiohusqvarna
+      - mypy src/
       - pytest -q
