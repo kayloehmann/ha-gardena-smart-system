@@ -14,7 +14,7 @@ jobs:
     name: Secret scanning
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,92 +30,90 @@ jobs:
     name: Root quality and coverage
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
-    env:
-      CAIO_IMPL: thread
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Install exact test toolchain
-        run: >-
-          uv pip install --system --no-cache
-          -e ./aiogardenasmart -e ./aiohusqvarna
-          ruff==0.15.21 mypy pytest pytest-asyncio pytest-cov
-          pytest-homeassistant-custom-component gardena-smart-local-api==0.0.11
-      - name: Ruff
-        run: |
-          ruff check custom_components/ tests/ scripts/
-          ruff format --check custom_components/ tests/ scripts/
-      - name: mypy
-        run: mypy custom_components/gardena_smart_system_ng/
-      - name: Root tests with coverage
-        run: pytest --cov --cov-report=term-missing -q
+      - name: Root quality and coverage
+        uses: docker://ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+        env:
+          CAIO_IMPL: thread
+        with:
+          entrypoint: /bin/sh
+          args: >-
+            -ec "uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna
+            ruff==0.15.21 mypy pytest pytest-asyncio pytest-cov
+            pytest-homeassistant-custom-component gardena-smart-local-api==0.0.11;
+            ruff check custom_components/ tests/ scripts/;
+            ruff format --check custom_components/ tests/ scripts/;
+            mypy custom_components/gardena_smart_system_ng/;
+            pytest --cov --cov-report=term-missing -q"
 
   aiogardenasmart:
     name: aiogardenasmart
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: >-
-          uv pip install --system --no-cache
-          -e ./aiogardenasmart -e ./aiohusqvarna -e './aiogardenasmart[dev]'
-          ruff==0.15.21
-      - run: |
-          cd aiogardenasmart
-          ruff check .
-          ruff format --check .
-          mypy src/
-          pytest -q
+      - uses: docker://ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+        with:
+          entrypoint: /bin/sh
+          args: >-
+            -ec "uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna
+            -e './aiogardenasmart[dev]' ruff==0.15.21;
+            cd aiogardenasmart; ruff check .; ruff format --check .; mypy src/; pytest -q"
 
   aiohusqvarna:
     name: aiohusqvarna
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: >-
-          uv pip install --system --no-cache
-          -e ./aiogardenasmart -e ./aiohusqvarna -e './aiohusqvarna[dev]'
-          ruff==0.15.21
-      - run: |
-          cd aiohusqvarna
-          ruff check .
-          ruff format --check .
-          mypy src/
-          pytest -q
+      - uses: docker://ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+        with:
+          entrypoint: /bin/sh
+          args: >-
+            -ec "uv pip install --system --no-cache -e ./aiogardenasmart -e ./aiohusqvarna
+            -e './aiohusqvarna[dev]' ruff==0.15.21;
+            cd aiohusqvarna; ruff check .; ruff format --check .; mypy src/; pytest -q"
 
   library-version-sync:
     name: Library version sync
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: python scripts/check_library_versions.py
+      - uses: docker://ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+        with:
+          entrypoint: python
+          args: scripts/check_library_versions.py
 
   hacs-contract:
     name: Local HACS contract
     runs-on: macstudio-wave1
     container:
-      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+      image: node:24-bookworm@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: uv pip install --system --no-cache pytest==9.1.1 ruff==0.15.21
-      - run: |
-          python scripts/validate_hacs_contract.py .
-          pytest --confcutdir=tests -q tests/test_hacs_contract.py
+      - uses: docker://ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+        with:
+          entrypoint: /bin/sh
+          args: >-
+            -ec "uv pip install --system --no-cache pytest==9.1.1 ruff==0.15.21;
+            python scripts/validate_hacs_contract.py .;
+            pytest --confcutdir=tests -q tests/test_hacs_contract.py"
 
   hassfest:
     name: Hassfest
