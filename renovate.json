@@ -1,6 +1,32 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["config:recommended", "docker:pinDigests"],
+  "enabledManagers": ["pep621", "custom.regex"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 4am on monday"],
+  "minimumReleaseAge": "3 days",
+  "dependencyDashboard": true,
+  "automerge": false,
+  "prConcurrentLimit": 2,
+  "branchConcurrentLimit": 2,
+  "prHourlyLimit": 1,
+  "rebaseWhen": "behind-base-branch",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.gitea/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "(?:image:\\s*|uses:\\s*docker://)(?<depName>[a-z0-9./_-]+):(?<currentValue>[^\\s@]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["custom.regex"],
+      "groupName": "Gitea Actions runtime images",
+      "groupSlug": "gitea-actions-runtime-images"
+    }
   ]
 }
