@@ -110,11 +110,17 @@ Hinweise: Das Gateway nutzt ein selbstsigniertes Zertifikat (Verifikation dafür
 
 ## Development workflow
 
-Open code changes for review on Gitea. Woodpecker runs the secret scan, lint,
-type checks, and tests for pull requests to `main` and pushes to `main`.
-Gitea Renovate opens dependency updates. The GitHub mirror retains HACS and
-Hassfest validation. Reviewers handle code review in Gitea, including requests
-previously handled by the two GitHub Claude workflows.
+Open code changes for review on Gitea. Gitea Actions runs the secret scan,
+lint, type checks, tests, coverage, vendored-library checks, Hassfest, and the
+checkout-local HACS contract for pull requests to `main` and pushes to `main`.
+Gitea Renovate opens dependency updates. GitHub is a downstream push mirror
+and does not run workflows.
+
+The token-free HACS contract validates the files and layout in this checkout.
+It deliberately does not claim GitHub visibility, default-branch correctness,
+release or asset availability, ref resolution, or successful registration in
+HACS; those are remote service behaviours outside a deterministic repository
+gate.
 
 ## License
 

@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: Secret scanning
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        with:
+          args: >-
+            git --redact --log-opts="--full-history --diff-merges=first-parent HEAD" .
+
+  root-quality:
+    name: Root quality and coverage
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    env:
+      CAIO_IMPL: thread
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install exact test toolchain
+        run: >-
+          uv pip install --system --no-cache
+          -e ./aiogardenasmart -e ./aiohusqvarna
+          ruff==0.15.21 mypy pytest pytest-asyncio pytest-cov
+          pytest-homeassistant-custom-component gardena-smart-local-api==0.0.11
+      - name: Ruff
+        run: |
+          ruff check custom_components/ tests/ scripts/
+          ruff format --check custom_components/ tests/ scripts/
+      - name: mypy
+        run: mypy custom_components/gardena_smart_system_ng/
+      - name: Root tests with coverage
+        run: pytest --cov --cov-report=term-missing -q
+
+  aiogardenasmart:
+    name: aiogardenasmart
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: >-
+          uv pip install --system --no-cache
+          -e ./aiogardenasmart -e ./aiohusqvarna -e './aiogardenasmart[dev]'
+          ruff==0.15.21
+      - run: |
+          cd aiogardenasmart
+          ruff check .
+          ruff format --check .
+          mypy src/
+          pytest -q
+
+  aiohusqvarna:
+    name: aiohusqvarna
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: >-
+          uv pip install --system --no-cache
+          -e ./aiogardenasmart -e ./aiohusqvarna -e './aiohusqvarna[dev]'
+          ruff==0.15.21
+      - run: |
+          cd aiohusqvarna
+          ruff check .
+          ruff format --check .
+          mypy src/
+          pytest -q
+
+  library-version-sync:
+    name: Library version sync
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python scripts/check_library_versions.py
+
+  hacs-contract:
+    name: Local HACS contract
+    runs-on: macstudio-wave1
+    container:
+      image: ghcr.io/astral-sh/uv:python3.13-bookworm@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: uv pip install --system --no-cache pytest==9.1.1 ruff==0.15.21
+      - run: |
+          python scripts/validate_hacs_contract.py .
+          pytest --confcutdir=tests -q tests/test_hacs_contract.py
+
+  hassfest:
+    name: Hassfest
+    runs-on: macstudio-wave1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: docker://ghcr.io/home-assistant/hassfest@sha256:5a218c94c1a9a4034993791eb11166174c1e86a24c9effcf5abe220e75a0ffe1
