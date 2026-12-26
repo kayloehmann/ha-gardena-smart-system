@@ -122,4 +122,4 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: docker://ghcr.io/home-assistant/hassfest@sha256:5a218c94c1a9a4034993791eb11166174c1e86a24c9effcf5abe220e75a0ffe1
+      - uses: docker://localhost/hassfest-arm:2026.12.2
