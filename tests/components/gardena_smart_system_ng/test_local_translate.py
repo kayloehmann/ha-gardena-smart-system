@@ -3,6 +3,7 @@
 from typing import Any
 
 from aiogardenasmart.const import ControlType, ValveActivity
+from gardena_smart_local_api.devices import Gen1IrrigationControl
 
 from aiogardenasmart import CommonService, Device, SensorService, ValveService
 from custom_components.gardena_smart_system_ng.local_translate import (
@@ -56,6 +57,7 @@ class FakeLocalDevice:
     def is_valve_open(self, valve_id: int) -> bool | None:
         return self._open.get(valve_id)
 
+    @property
     def is_online(self) -> bool | None:
         return self.online
 
@@ -298,3 +300,17 @@ def test_state_overlay_updates_sensor_values() -> None:
     assert device.sensor is not None
     assert device.sensor.soil_humidity == 55
     assert device.sensor.soil_temperature == 24.0
+
+
+def test_real_local_online_property() -> None:
+    """The official client exposes a tri-state property, not a method."""
+    device = Device(device_id="uuid", location_id="loc", common=_common("OFFLINE"))
+    local = Gen1IrrigationControl.model_construct(id="dev", data={})
+    assert local.is_online is None
+    assert not apply_local_state(local, device)
+    assert device.common is not None
+    for value, expected in ((True, "ONLINE"), (False, "OFFLINE")):
+        local.data["connection_status"] = {"0": {"online": value}}
+        assert local.is_online is value
+        assert apply_local_state(local, device)
+        assert device.common.rf_link_state == expected

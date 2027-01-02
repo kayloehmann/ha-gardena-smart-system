@@ -239,7 +239,7 @@ async def test_reconcile_before_publication(
     local = MagicMock(spec=["id", "valve_ids", "is_online", "is_valve_open"])
     local.id = LOCAL_ID
     local.valve_ids = [0]
-    local.is_online.return_value = online
+    local.is_online = online
     local.is_valve_open.return_value = False
     channel.devices[LOCAL_ID] = local
     coordinator._local_channel = channel  # type: ignore[assignment]
