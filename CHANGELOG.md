@@ -4,6 +4,9 @@ All notable changes to the Gardena Smart System integration for Home Assistant.
 
 ## [Unreleased]
 
+### Fixed
+- Read the local gateway's actual online property for device availability. An unknown local status still leaves the cloud value unchanged.
+
 ## [2.1.4] - 2027-01-02
 
 ### Fixed

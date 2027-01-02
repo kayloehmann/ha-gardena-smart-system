@@ -152,9 +152,9 @@ def apply_local_state(local_device: Any, cloud_device: CloudDevice) -> bool:
 
 
 def _overlay_online(local_device: Any, cloud_device: CloudDevice) -> bool:
-    online = _safe(local_device, "is_online")
+    online = _prop(local_device, "is_online")
     common = cloud_device.common
-    if online is None or common is None:
+    if not isinstance(online, bool) or common is None:
         return False
     desired = "ONLINE" if online else "OFFLINE"
     if common.rf_link_state != desired:
