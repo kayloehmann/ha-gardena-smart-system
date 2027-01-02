@@ -102,6 +102,9 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
         """Fetch devices from the Gardena API."""
         devices = await self._client.async_get_devices(self._location_id)
         await self._async_ensure_local_channel()
+        channel = self._local_channel
+        if channel is not None and channel.connected:
+            self._merge_local_state(channel.devices, devices)
         return devices
 
     # ── Local gateway channel (optional, takes precedence) ─────────
@@ -141,16 +144,19 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
         self._apply_local_overlay(local_devices)
 
     def _apply_local_overlay(self, local_devices: Any) -> None:
-        if not self.data:
-            return
+        if self.data and self._merge_local_state(local_devices, self.data):
+            self.async_set_updated_data(self.data)
+
+    @staticmethod
+    def _merge_local_state(local_devices: Any, devices: dict[str, Device]) -> bool:
+        """Reconcile a snapshot without publishing intermediate states."""
         by_serial = index_local_devices_by_serial(local_devices)
         changed = False
-        for device in self.data.values():
+        for device in devices.values():
             local = by_serial.get(device.serial)
             if local is not None and apply_local_state(local, device):
                 changed = True
-        if changed:
-            self.async_set_updated_data(self.data)
+        return changed
 
     @callback
     def _set_local_connected(self, value: bool) -> None:
@@ -159,14 +165,11 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
             self.async_update_listeners()
 
     def _on_device_update(self, device_id: str, device: Device) -> None:
-        """Apply the cloud push, then re-assert local state so local wins."""
-        super()._on_device_update(device_id, device)
+        """Publish a single reconciled state to HA and MQTT for each cloud push."""
         channel = self._local_channel
-        if channel is None or not channel.connected or not self.data:
-            return
-        local = index_local_devices_by_serial(channel.devices).get(device.serial)
-        if local is not None and apply_local_state(local, device):
-            self.async_set_updated_data(self.data)
+        if channel is not None and channel.connected:
+            self._merge_local_state(channel.devices, {device_id: device})
+        super()._on_device_update(device_id, device)
 
     async def async_send_command(
         self, service_id: str, control_type: str, command: str, **params: int
