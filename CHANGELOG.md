@@ -4,6 +4,9 @@ All notable changes to the Gardena Smart System integration for Home Assistant.
 
 ## [Unreleased]
 
+### Added
+- Optional gateway-only irrigation after initial pairing. Restore identities offline, read live valve and sensor states from the gateway and never retry commands through the cloud.
+
 ### Fixed
 - Read the local gateway's actual online property for device availability. An unknown local status still leaves the cloud value unchanged.
 

@@ -31,6 +31,8 @@ from .const import (
     DOMAIN,
     OPT_LOCAL_ENABLE,
     OPT_LOCAL_HOST,
+    OPT_LOCAL_INVENTORY,
+    OPT_LOCAL_ONLY,
     OPT_LOCAL_PASSWORD,
     OPT_LOCAL_PORT,
     RATE_LIMIT_COOLDOWN,
@@ -38,6 +40,7 @@ from .const import (
     SCAN_INTERVAL_WS_CONNECTED,
 )
 from .local_channel import GardenaLocalChannel
+from .local_irrigation import inventory, snapshot
 from .local_translate import (
     apply_local_state,
     build_local_command,
@@ -98,6 +101,28 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
         """The REST API client (used by entity platforms to send commands)."""
         return self._client
 
+    @property
+    def irrigation_only(self) -> bool:
+        """Whether the entry is restricted to the LAN."""
+        return bool(self.config_entry.options.get(OPT_LOCAL_ONLY))
+
+    def irrigation_inventory(self) -> list[dict[str, Any]]:
+        """Export the paired identities when selecting gateway-only mode."""
+        return inventory(self.data or {})
+
+    def _local_snapshot(self) -> dict[str, Device]:
+        channel = self._local_channel
+        devices = channel.devices if channel and channel.connected else {}
+        return snapshot(self._location_id, self.config_entry.options[OPT_LOCAL_INVENTORY], devices)
+
+    async def _async_update_data(self) -> dict[str, Device]:
+        """Do not start cloud polling, authentication, MQTT or a cloud WS in LAN mode."""
+        if not self.irrigation_only:
+            return await super()._async_update_data()
+        self.update_interval = None
+        await self._async_ensure_local_channel()
+        return self._local_snapshot()
+
     async def _async_fetch_devices(self) -> dict[str, Device]:
         """Fetch devices from the Gardena API."""
         devices = await self._client.async_get_devices(self._location_id)
@@ -141,6 +166,10 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
     @callback
     def _on_local_devices_updated(self, local_devices: Any) -> None:
         """Overlay fresh local state onto the cloud model (local takes precedence)."""
+        if self.irrigation_only:
+            if self.local_connected:
+                self.async_set_updated_data(self._local_snapshot())
+            return
         self._apply_local_overlay(local_devices)
 
     def _apply_local_overlay(self, local_devices: Any) -> None:
@@ -162,7 +191,10 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
     def _set_local_connected(self, value: bool) -> None:
         if value != self._local_connected:
             self._local_connected = value
-            self.async_update_listeners()
+            if self.irrigation_only:
+                self.async_set_updated_data(self._local_snapshot())
+            else:
+                self.async_update_listeners()
 
     def _on_device_update(self, device_id: str, device: Device) -> None:
         """Publish a single reconciled state to HA and MQTT for each cloud push."""
@@ -186,9 +218,24 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
         works even when the cloud budget is exhausted.
         """
         device_id = service_id.split(":")[0]
+        if self.irrigation_only:
+            device = (self.data or {}).get(device_id)
+            if (
+                not device
+                or not device.is_online
+                or control_type != "VALVE_CONTROL"
+                or service_id not in device.valves
+            ):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="device_unavailable"
+                )
         if await self._try_local_command(device_id, service_id, control_type, command, params):
             self._last_command_source[device_id] = "local"
             return
+        if self.irrigation_only:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="local_command_unconfirmed"
+            )
         # Only a real cloud request counts against the monthly quota and the
         # command throttle. Raises HomeAssistantError if throttled/exhausted;
         # that propagates uncaught through the retry engine, exactly as before.
@@ -270,6 +317,8 @@ class GardenaCoordinator(BaseSmartSystemCoordinator[Device]):
 
         Expected payload: {"action": "start_watering", "duration": 30, "service_id": "..."}
         """
+        if self.irrigation_only:
+            return
         action = payload.get("action", "")
         spec = self._MQTT_DISPATCH.get(action)
         if spec is None:

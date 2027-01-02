@@ -20,6 +20,12 @@ A Home Assistant custom integration for **Husqvarna smart garden devices** — s
 
 ## English
 
+### Gateway-only irrigation (optional)
+
+Pair through the cloud once and connect the local gateway in hybrid mode. For irrigation and soil sensors only, turn off MQTT and enable the local irrigation option. Home Assistant stores device and valve identities and labels, never readings. Subsequent starts use the gateway without Gardena cloud login, polling or cloud command retries. Missing devices stay unavailable. A missing acknowledgement can still mean a command reached the valve. Check its state before retrying.
+
+Keep hybrid mode for mowers, sockets, MQTT or cloud scheduling data. To refresh the inventory, disable the option, reconnect in hybrid mode and enable it again. Device schedules remain unchanged. Weather services have separate network requirements.
+
 ### Quickstart
 
 1. **Get Husqvarna API credentials.** Go to the [Husqvarna Developer Portal](https://developer.husqvarnagroup.cloud), create an Application (redirect URI `https://localhost`), and enable the **Gardena Smart System API** and/or **Automower Connect API**. Note the **Application Key** and **Application Secret**.
@@ -64,6 +70,12 @@ Notes: the gateway uses a self-signed certificate (verification is disabled for 
 ---
 
 ## Deutsch
+
+### Bewässerung nur über das Gateway (optional)
+
+Einmal über die Cloud einrichten und das lokale Gateway im Hybridbetrieb verbinden. Bei Anlagen mit ausschließlich Bewässerung und Bodensensoren MQTT ausschalten und den lokalen Bewässerungsmodus aktivieren. Home Assistant speichert Geräte- und Ventilkennungen sowie Namen. Messwerte kommen bei jedem Neustart direkt vom Gateway. Die Gardena-Anmeldung, Cloud-Abfragen und Cloud-Ersatzbefehle entfallen. Fehlende Geräte bleiben nicht verfügbar. Bei fehlender Bestätigung vor einem erneuten Versuch den Ventilzustand prüfen. Der Befehl kann trotzdem angekommen sein.
+
+Für Mäher, Steckdosen, MQTT und Cloud-Zeitplandaten den Hybridbetrieb verwenden. Nach Änderungen am Gerätebestand die Option ausschalten, im Hybridbetrieb neu verbinden und wieder einschalten. Gerätezeitpläne bleiben unverändert. Wetterdienste können weiterhin Internetzugriff benötigen.
 
 ### Schnellstart
 
