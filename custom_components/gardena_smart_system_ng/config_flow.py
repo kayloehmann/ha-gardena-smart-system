@@ -63,6 +63,8 @@ from .const import (
     OPT_DEFAULT_WATERING_MINUTES,
     OPT_LOCAL_ENABLE,
     OPT_LOCAL_HOST,
+    OPT_LOCAL_INVENTORY,
+    OPT_LOCAL_ONLY,
     OPT_LOCAL_PASSWORD,
     OPT_LOCAL_PORT,
     OPT_MQTT_ENABLE,
@@ -531,8 +533,28 @@ class GardenaOptionsFlowHandler(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options for the Gardena integration."""
+        errors = {}
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            if user_input.get(OPT_LOCAL_ONLY):
+                runtime = getattr(self.config_entry, "runtime_data", None)
+                try:
+                    if (
+                        not user_input.get(OPT_LOCAL_ENABLE)
+                        or not user_input.get(OPT_LOCAL_HOST)
+                        or not user_input.get(OPT_LOCAL_PASSWORD)
+                        or user_input.get(OPT_MQTT_ENABLE)
+                    ):
+                        raise ValueError
+                    paired = self.config_entry.options.get(OPT_LOCAL_INVENTORY)
+                    if not paired:
+                        if not runtime or not runtime.data or not runtime.local_connected:
+                            raise ValueError
+                        paired = runtime.irrigation_inventory()
+                    user_input[OPT_LOCAL_INVENTORY] = paired
+                except ValueError:
+                    errors["base"] = "local_inventory"
+            if not errors:
+                return self.async_create_entry(title="", data=user_input)
 
         api_type = self.config_entry.data.get(CONF_API_TYPE, API_TYPE_GARDENA)
         is_automower = api_type == API_TYPE_AUTOMOWER
@@ -618,6 +640,7 @@ class GardenaOptionsFlowHandler(OptionsFlow):
             current_local_password = self.config_entry.options.get(OPT_LOCAL_PASSWORD, "")
             current_local_port = self.config_entry.options.get(OPT_LOCAL_PORT, DEFAULT_LOCAL_PORT)
             schema_dict[vol.Optional(OPT_LOCAL_ENABLE, default=False)] = BooleanSelector()
+            schema_dict[vol.Optional(OPT_LOCAL_ONLY, default=False)] = BooleanSelector()
             schema_dict[vol.Optional(OPT_LOCAL_HOST)] = TextSelector(
                 TextSelectorConfig(type=TextSelectorType.TEXT)
             )
@@ -640,6 +663,7 @@ class GardenaOptionsFlowHandler(OptionsFlow):
             suggested_values[OPT_DEFAULT_SOCKET_MINUTES] = current_socket
             suggested_values[OPT_START_MOWING_DURATION_MINUTES] = current_start_mowing
             suggested_values[OPT_LOCAL_ENABLE] = current_local_enable
+            suggested_values[OPT_LOCAL_ONLY] = self.config_entry.options.get(OPT_LOCAL_ONLY, False)
             suggested_values[OPT_LOCAL_HOST] = current_local_host
             suggested_values[OPT_LOCAL_PASSWORD] = current_local_password
             suggested_values[OPT_LOCAL_PORT] = current_local_port
@@ -649,4 +673,4 @@ class GardenaOptionsFlowHandler(OptionsFlow):
             suggested_values,
         )
 
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

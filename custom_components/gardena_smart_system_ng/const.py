@@ -178,8 +178,9 @@ COMMAND_POLL_INTERVAL_SECONDS = 1.0
 # The gateway's websocketd service must be enabled once via shell on the gateway
 # itself (touch /etc/enable-websocketd + restart firewall + start websocketd) —
 # the integration cannot do this. The config flow only asks for host + password.
-# The gateway has NO initial state dump, so the cloud REST/WS remains the source
-# of the initial device set; local is a live-update + command OVERLAY.
+# Paired device identities can optionally bootstrap an irrigation-only LAN session.
+OPT_LOCAL_ONLY = "local_irrigation_only"
+OPT_LOCAL_INVENTORY = "local_irrigation_inventory"
 OPT_LOCAL_ENABLE = "local_enable"
 OPT_LOCAL_HOST = "local_host"
 OPT_LOCAL_PASSWORD = "local_password"  # option key, not a secret value

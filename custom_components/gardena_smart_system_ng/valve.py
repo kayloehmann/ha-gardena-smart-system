@@ -114,7 +114,7 @@ class GardenaValveEntity(GardenaEntity, ValveEntity):
     def is_closed(self) -> bool | None:
         """Return True if the valve is closed."""
         valve = self._valve
-        if valve is None:
+        if valve is None or valve.activity is None:
             return None
         return valve.activity == ValveActivity.CLOSED
 
@@ -206,7 +206,8 @@ class GardenaValveEntity(GardenaEntity, ValveEntity):
             expected_state_check=self._make_expected_state_check(command),
             **params,
         )
-        self._apply_optimistic_state(command, params)
+        if self.coordinator.irrigation_only is not True:
+            self._apply_optimistic_state(command, params)
 
     def _apply_optimistic_state(self, command: str, params: dict[str, int]) -> None:
         """Apply the expected state locally after a successful command.

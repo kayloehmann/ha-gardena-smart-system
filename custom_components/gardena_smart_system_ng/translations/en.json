@@ -66,6 +66,9 @@
     }
   },
   "options": {
+    "error": {
+      "local_inventory": "Connect the local gateway first, disable MQTT and use an irrigation and sensor installation only."
+    },
     "step": {
       "init": {
         "title": "Gardena Smart System Options",
@@ -78,6 +81,7 @@
           "mqtt_topic_prefix": "MQTT topic prefix",
           "mqtt_publish_states": "Publish device states to MQTT",
           "mqtt_subscribe_commands": "Accept commands via MQTT",
+          "local_irrigation_only": "Gateway-only irrigation",
           "local_enable": "Enable local gateway access",
           "local_host": "Gateway host or IP",
           "local_password": "Gateway password",
@@ -92,6 +96,7 @@
           "mqtt_topic_prefix": "Base topic for all MQTT messages (e.g. 'gardena' → gardena/DEVICE_ID/state).",
           "mqtt_publish_states": "Publish full device state as JSON on every update (WebSocket push or poll).",
           "mqtt_subscribe_commands": "Subscribe to PREFIX/DEVICE_ID/command for inbound commands (start_watering, stop_watering, turn_on, turn_off, park, resume).",
+          "local_irrigation_only": "After pairing, use only LAN valves and soil sensors. No Gardena cloud or MQTT. Turn this off before adding devices.",
           "local_enable": "Talk to the GARDENA smart Gateway directly over the LAN. Local state takes precedence over the cloud and commands are sent locally first (cloud is the fallback). The gateway's websocketd service must be enabled once via shell — see the documentation.",
           "local_host": "Hostname or IP of the gateway (e.g. 10.0.0.5 or GARDENA-xxxxxx.local). Leave empty to disable.",
           "local_password": "The first 8 characters of the gateway's device id (printed on the underside).",
@@ -494,6 +499,9 @@
     },
     "command_timeout": {
       "message": "The Gardena cloud did not respond in time. The command may or may not have been delivered — check the device state before retrying. ({error})"
+    },
+    "local_command_unconfirmed": {
+      "message": "Local command unconfirmed. Check the device state. No cloud command was sent."
     },
     "device_unavailable": {
       "message": "The device is currently unavailable."

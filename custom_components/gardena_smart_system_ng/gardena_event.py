@@ -211,7 +211,11 @@ class GardenaValveEventEntity(GardenaEntity, EventEntity):
         elif not is_error and self._prev_error:
             event_type = "error_cleared"
             event_data = {"state": state or ""}
-        elif activity != self._prev_activity and not is_error:
+        elif (
+            activity != self._prev_activity
+            and not is_error
+            and not (self.coordinator.irrigation_only is True and self._prev_activity is None)
+        ):
             if activity in (
                 ValveActivity.MANUAL_WATERING,
                 ValveActivity.SCHEDULED_WATERING,

@@ -16,6 +16,7 @@ TO_REDACT = {
     "client_id",
     "client_secret",
     "local_password",
+    "local_irrigation_inventory",
     "serial",
     "serial_number",
     "location_id",
