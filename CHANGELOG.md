@@ -4,6 +4,12 @@ All notable changes to the Gardena Smart System integration for Home Assistant.
 
 ## [Unreleased]
 
+## [2.1.4] - 2027-01-02
+
+### Fixed
+- Reconcile cloud updates with the connected local gateway before publishing them to Home Assistant and MQTT. This prevents a transient valve opening and a spurious watering event when the gateway already reports the valve closed.
+- Apply the same precedence to full refreshes so a conflicting cloud snapshot cannot briefly change device availability. Gateway-reported offline states remain visible. Cloud-only installations and disconnected gateways continue to use cloud data.
+
 ## [2.1.3] - 2026-10-18
 
 ### Changed

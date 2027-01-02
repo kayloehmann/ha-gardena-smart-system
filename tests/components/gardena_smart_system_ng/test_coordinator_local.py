@@ -18,6 +18,8 @@ except ImportError:
         MockConfigEntry,  # type: ignore[no-redef]
     )
 
+from aiogardenasmart.const import ValveActivity
+
 from custom_components.gardena_smart_system_ng.binary_sensor import HubLocalConnectionSensor
 from custom_components.gardena_smart_system_ng.const import (
     DOMAIN,
@@ -226,17 +228,51 @@ async def test_command_cloud_when_local_device_unknown(
     assert coordinator.last_command_source("dev-uuid") == "cloud"
 
 
-async def test_on_device_update_reasserts_local(coordinator: GardenaCoordinator) -> None:
-    coordinator._local_channel = FakeChannel(connected=True)  # type: ignore[assignment]
-    listener = MagicMock()
-    coordinator.async_add_listener(listener)
-    device = coordinator.data["dev-uuid"]
-    with patch(
-        "custom_components.gardena_smart_system_ng.coordinator.apply_local_state",
-        return_value=True,
-    ):
+@pytest.mark.parametrize("connected", [True, False])
+@pytest.mark.parametrize("online", [True, False])
+@pytest.mark.parametrize("source", ["push", "poll"])
+async def test_reconcile_before_publication(
+    coordinator: GardenaCoordinator, connected: bool, online: bool, source: str
+) -> None:
+    """A cloud update must never expose an intermediate valve or link state."""
+    channel = FakeChannel(connected=connected)
+    local = MagicMock(spec=["id", "valve_ids", "is_online", "is_valve_open"])
+    local.id = LOCAL_ID
+    local.valve_ids = [0]
+    local.is_online.return_value = online
+    local.is_valve_open.return_value = False
+    channel.devices[LOCAL_ID] = local
+    coordinator._local_channel = channel  # type: ignore[assignment]
+    device = _cloud_device()
+    device.common.rf_link_state = "OFFLINE" if online else "ONLINE"
+    valve = device.valves["dev-uuid:1"]
+    valve.activity = ValveActivity.SCHEDULED_WATERING
+    valve.duration = 300
+    seen = []
+
+    def record() -> None:
+        current = coordinator.data["dev-uuid"]
+        seen.append((current.common.rf_link_state, current.valves["dev-uuid:1"].activity))
+
+    coordinator.async_add_listener(record)
+    if source == "push":
         coordinator._on_device_update("dev-uuid", device)
-    listener.assert_called()
+        assert coordinator.ws_push_at("dev-uuid") > 0
+    else:
+        with (
+            patch.object(coordinator, "_async_ensure_local_channel"),
+            patch.object(
+                coordinator._client, "async_get_devices", return_value={"dev-uuid": device}
+            ),
+        ):
+            coordinator.async_set_updated_data(await coordinator._async_fetch_devices())
+
+    if connected:
+        assert seen == [("ONLINE" if online else "OFFLINE", ValveActivity.CLOSED)]
+        assert valve.duration == 0
+    else:
+        assert seen == [("OFFLINE" if online else "ONLINE", ValveActivity.SCHEDULED_WATERING)]
+        assert valve.duration == 300
 
 
 async def test_shutdown_stops_local_channel(coordinator: GardenaCoordinator) -> None:
